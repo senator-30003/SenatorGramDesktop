@@ -147,7 +147,7 @@ jobs:
       - name: Read configuration matrix.
         shell: bash
         run: |
-          ARTIFACT_NAME="AyuGram"
+          ARTIFACT_NAME="senatorGram"
 
           ARCH=""
           if [ -n "${{ matrix.arch }}" ]; then
@@ -228,8 +228,8 @@ jobs:
           call configure.bat ^
           %TDESKTOP_BUILD_GENERATOR% ^
           %TDESKTOP_BUILD_ARCH% ^
-          -D TDESKTOP_API_ID=2040 ^
-          -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 ^
+          -D TDESKTOP_API_ID=39623932 ^
+          -D TDESKTOP_API_HASH=885f9887eedf035186684be32bb7c605 ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF ^
           -D CMAKE_POLICY_DEFAULT_CMP0218=OLD ^
@@ -244,7 +244,7 @@ jobs:
         run: |
           set OUT=%TBUILD%\%REPO_NAME%\out\Release
           mkdir artifact
-          move %OUT%\AyuGram.exe artifact/
+          copy %OUT%\AyuGram.exe artifact\senatorGram.exe
           xcopy %OUT%\modules artifact\modules\ /E /I /Y
 
       - uses: actions/upload-artifact@v7
@@ -253,3 +253,25 @@ jobs:
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: artifact\
+
+      - name: Notify Telegram.
+        if: always() && env.ONLY_CACHE == 'false'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_BOT_CHAT: ${{ secrets.TG_BOT_CHAT }}
+        run: |
+          if (-not $env:TG_BOT_TOKEN) { Write-Host "нет токена, пропускаю"; exit 0 }
+          $status = "${{ job.status }}"
+          $link = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          if ($status -eq "success") {
+            $text = "senatorGram Windows: сборка готова"
+          } else {
+            $text = "senatorGram Windows: сборка не удалась ($status)"
+          }
+          $text = $text + "`n" + $link
+          $body = @{ chat_id = $env:TG_BOT_CHAT; text = $text } | ConvertTo-Json
+          $bytes = [Text.Encoding]::UTF8.GetBytes($body)
+          Invoke-RestMethod -Uri "https://api.telegram.org/bot$($env:TG_BOT_TOKEN)/sendMessage" -Method Post -ContentType "application/json; charset=utf-8" -Body $bytes | Out-Null
+          Write-Host "уведомление отправлено"
